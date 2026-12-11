@@ -188,8 +188,9 @@ function createCardElement(item) {
   }
 
   const dateStr = `${item.day} ${MONTHS_GENITIVE[item.month]}${item.year ? ` ${item.year}` : ''}`;
+  const ageVerb = item.daysLeft === 0 ? 'исполнилось' : 'исполнится';
   const ageStr = item.turningAge !== null && item.turningAge > 0
-    ? ` • исполнится ${item.turningAge} ${pluralize(item.turningAge, ['год', 'года', 'лет'])}`
+    ? ` • ${ageVerb} ${item.turningAge} ${pluralize(item.turningAge, ['год', 'года', 'лет'])}`
     : '';
 
   card.innerHTML = `

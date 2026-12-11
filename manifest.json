@@ -1,0 +1,17 @@
+{
+  "name": "Bdays",
+  "short_name": "Bdays",
+  "description": "Bdays — a minimalist app for keeping track of birthdays. All important dates in one place, nothing extra.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#f8fafc",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Bdays</title>
+  <meta name="description" content="Bdays — a minimalist app for keeping track of birthdays. All important dates in one place, nothing extra.">
+
+  <link rel="icon" type="image/png" href="./icon.png">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#f8fafc">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Bdays">
+
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="./icon.png" alt="Bdays" class="brand-icon">
+        <h1>Bdays</h1>
+      </div>
+      <button id="addBtn" class="btn-primary" aria-label="Добавить день рождения">
+        + Добавить
+      </button>
+    </header>
+
+    <nav class="view-switch" id="viewSwitch" aria-label="Разделы">
+      <button type="button" class="view-btn active" data-view="list">Дни рождения</button>
+      <button type="button" class="view-btn" id="canvasTabBtn" data-view="canvas">Холст</button>
+    </nav>
+
+    <!-- Раздел: Список дней рождения -->
+    <div id="listView">
+      <div class="controls">
+        <input
+          type="search"
+          id="searchInput"
+          class="search-input"
+          placeholder="Поиск по имени или дате (15.05, май, 1998)..."
+          autocomplete="off"
+        >
+
+        <div class="sort-tabs" id="sortTabs" role="tablist" aria-label="Сортировка">
+          <button type="button" class="sort-tab active" data-sort="upcoming">Ближайшие</button>
+          <button type="button" class="sort-tab" data-sort="month">По месяцам</button>
+          <button type="button" class="sort-tab" data-sort="season">По сезонам</button>
+        </div>
+
+        <div class="sub-filters hidden" id="subFilters" aria-label="Выбор периода"></div>
+      </div>
+
+      <main id="listContainer" class="list"></main>
+
+      <div id="emptyState" class="empty-state hidden">
+        <p class="empty-title">Ничего не найдено</p>
+        <p class="empty-sub">Добавьте день рождения или измените поисковый запрос.</p>
+      </div>
+    </div>
+
+    <!-- Раздел: Холст дней рождения -->
+    <section id="canvasView" class="canvas-view hidden">
+      <div class="canvas-toolbar">
+        <button type="button" id="pickBdayBtn" class="btn-primary">+ Добавить ДР</button>
+        <button type="button" id="linkModeBtn" class="btn-outline">Связать</button>
+
+        <div class="zoom-controls" aria-label="Масштаб холста">
+          <button type="button" id="zoomOutBtn" class="zoom-btn" aria-label="Уменьшить">−</button>
+          <button type="button" id="zoomResetBtn" class="zoom-label" title="Сбросить масштаб">100%</button>
+          <button type="button" id="zoomInBtn" class="zoom-btn" aria-label="Увеличить">+</button>
+        </div>
+
+        <span id="canvasHint" class="canvas-hint">Перетаскивайте ДР на вкладку «Холст»</span>
+      </div>
+
+      <div class="canvas-viewport" id="canvasViewport">
+        <div class="canvas-sizer" id="canvasSizer">
+          <div class="canvas-board" id="canvasBoard">
+            <svg class="canvas-edges" id="canvasEdges"></svg>
+            <div class="canvas-nodes" id="canvasNodes"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Модальное окно добавления / редактирования ДР -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card">
+      <h2 id="modalTitle">Новый день рождения</h2>
+      <form id="bdayForm">
+        <input type="hidden" id="editId">
+
+        <label class="field">
+          <span>Имя</span>
+          <input type="text" id="nameInput" required placeholder="Например, Алексей" maxlength="60">
+        </label>
+
+        <div class="date-row">
+          <label class="field">
+            <span>День</span>
+            <input type="number" id="dayInput" min="1" max="31" required placeholder="15">
+          </label>
+
+          <label class="field field-month">
+            <span>Месяц</span>
+            <select id="monthInput" required>
+              <option value="0">Январь</option>
+              <option value="1">Февраль</option>
+              <option value="2">Март</option>
+              <option value="3">Апрель</option>
+              <option value="4">Май</option>
+              <option value="5">Июнь</option>
+              <option value="6">Июль</option>
+              <option value="7">Август</option>
+              <option value="8">Сентябрь</option>
+              <option value="9">Октябрь</option>
+              <option value="10">Ноябрь</option>
+              <option value="11">Декабрь</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Год</span>
+            <input type="number" id="yearInput" min="1900" max="2100" placeholder="Необяз.">
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Заметка (идея подарка и т. д.)</span>
+          <input type="text" id="noteInput" placeholder="Необязательно" maxlength="120">
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" id="deleteBtn" class="btn-danger hidden">Удалить</button>
+          <div class="modal-actions-right">
+            <button type="button" id="cancelBtn" class="btn-ghost">Отмена</button>
+            <button type="submit" class="btn-primary">Сохранить</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно выбора ДР для холста -->
+  <div id="pickerModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+    <div class="modal-backdrop" id="pickerBackdrop"></div>
+    <div class="modal-card">
+      <h2 id="pickerTitle">Добавить на холст</h2>
+      <input
+        type="search"
+        id="pickerSearch"
+        class="search-input picker-search"
+        placeholder="Поиск..."
+        autocomplete="off"
+      >
+      <div id="pickerList" class="picker-list"></div>
+      <div class="modal-actions">
+        <div class="modal-actions-right">
+          <button type="button" id="pickerCloseBtn" class="btn-ghost">Закрыть</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

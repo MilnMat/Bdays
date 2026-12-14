@@ -1,6 +1,5 @@
 const STORAGE_KEY = 'bdays_items_v1';
 const SORT_KEY = 'bdays_sort_v1';
-const CANVAS_KEY = 'bdays_canvas_v2';
 
 const MONTHS_NOMINATIVE = [
   'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
@@ -19,12 +18,7 @@ const SEASONS = [
   { key: 'autumn', name: 'Осень', months: [8, 9, 10] }
 ];
 
-// DOM: навигация и список
-const viewSwitch = document.getElementById('viewSwitch');
-const canvasTabBtn = document.getElementById('canvasTabBtn');
-const listView = document.getElementById('listView');
-const canvasView = document.getElementById('canvasView');
-
+// DOM: список и шапка
 const listContainer = document.getElementById('listContainer');
 const emptyState = document.getElementById('emptyState');
 const searchInput = document.getElementById('searchInput');
@@ -46,39 +40,11 @@ const noteInput = document.getElementById('noteInput');
 const deleteBtn = document.getElementById('deleteBtn');
 const cancelBtn = document.getElementById('cancelBtn');
 
-// DOM: холст
-const pickBdayBtn = document.getElementById('pickBdayBtn');
-const linkModeBtn = document.getElementById('linkModeBtn');
-const canvasHint = document.getElementById('canvasHint');
-const canvasViewport = document.getElementById('canvasViewport');
-const canvasSizer = document.getElementById('canvasSizer');
-const canvasBoard = document.getElementById('canvasBoard');
-const canvasEdges = document.getElementById('canvasEdges');
-const canvasNodes = document.getElementById('canvasNodes');
-const zoomOutBtn = document.getElementById('zoomOutBtn');
-const zoomInBtn = document.getElementById('zoomInBtn');
-const zoomResetBtn = document.getElementById('zoomResetBtn');
-
-// DOM: выбор ДР на холст
-const pickerModal = document.getElementById('pickerModal');
-const pickerBackdrop = document.getElementById('pickerBackdrop');
-const pickerSearch = document.getElementById('pickerSearch');
-const pickerList = document.getElementById('pickerList');
-const pickerCloseBtn = document.getElementById('pickerCloseBtn');
-
-const BOARD_WIDTH = 1600;
-const BOARD_HEIGHT = 1200;
-
 let items = loadItems();
 const savedSort = localStorage.getItem(SORT_KEY);
 let currentSort = ['upcoming', 'month', 'season'].includes(savedSort) ? savedSort : 'upcoming';
 let selectedSeason = 'all';
 let selectedMonth = 'all';
-
-let canvasData = loadCanvasData();
-let canvasZoom = 1;
-let linkMode = false;
-let linkSourceId = null;
 
 function loadItems() {
   try {
@@ -90,20 +56,6 @@ function loadItems() {
 
 function saveItems() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-}
-
-function loadCanvasData() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(CANVAS_KEY));
-    if (parsed && Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
-      return parsed;
-    }
-  } catch {}
-  return { nodes: [], edges: [] };
-}
-
-function saveCanvasData() {
-  localStorage.setItem(CANVAS_KEY, JSON.stringify(canvasData));
 }
 
 function pluralize(n, forms) {
@@ -172,7 +124,6 @@ function createCardElement(item) {
   const card = document.createElement('article');
   card.className = `card season-${season.key}` + (item.daysLeft === 0 ? ' is-today' : '');
   card.dataset.id = item.id;
-  card.draggable = true;
 
   let badgeText = '';
   let badgeClass = 'badge';
@@ -203,41 +154,8 @@ function createCardElement(item) {
   `;
 
   card.addEventListener('click', () => openModal(item));
-
-  card.addEventListener('dragstart', (e) => {
-    e.dataTransfer.setData('text/plain', item.id);
-    e.dataTransfer.effectAllowed = 'copy';
-    card.classList.add('dragging');
-  });
-
-  card.addEventListener('dragend', () => {
-    card.classList.remove('dragging');
-    canvasTabBtn.classList.remove('drop-target');
-  });
-
   return card;
 }
-
-// Зона сброса на кнопке вкладки «Холст»
-canvasTabBtn.addEventListener('dragover', (e) => {
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'copy';
-  canvasTabBtn.classList.add('drop-target');
-});
-
-canvasTabBtn.addEventListener('dragleave', () => {
-  canvasTabBtn.classList.remove('drop-target');
-});
-
-canvasTabBtn.addEventListener('drop', (e) => {
-  e.preventDefault();
-  canvasTabBtn.classList.remove('drop-target');
-  const bdayId = e.dataTransfer.getData('text/plain');
-  if (!bdayId) return;
-
-  addBirthdayToCanvas(bdayId);
-  switchView('canvas');
-});
 
 function appendGroupHeader(text) {
   const heading = document.createElement('div');
@@ -429,17 +347,13 @@ bdayForm.addEventListener('submit', (e) => {
   saveItems();
   closeModal();
   render();
-  if (!canvasView.classList.contains('hidden')) renderCanvas();
 });
 
 deleteBtn.addEventListener('click', () => {
   const id = editId.value;
   if (!id) return;
   items = items.filter((item) => item.id !== id);
-  canvasData.nodes = canvasData.nodes.filter((n) => n.bdayId !== id);
-  canvasData.edges = canvasData.edges.filter((e) => e.from !== id && e.to !== id);
   saveItems();
-  saveCanvasData();
   closeModal();
   render();
 });
@@ -470,275 +384,10 @@ modalBackdrop.addEventListener('click', closeModal);
 searchInput.addEventListener('input', render);
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    if (!modal.classList.contains('hidden')) closeModal();
-    if (!pickerModal.classList.contains('hidden')) closePickerModal();
+  if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+    closeModal();
   }
 });
-
-// Переключение разделов
-function switchView(view) {
-  viewSwitch.querySelectorAll('.view-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.view === view);
-  });
-
-  const isCanvas = view === 'canvas';
-  listView.classList.toggle('hidden', isCanvas);
-  canvasView.classList.toggle('hidden', !isCanvas);
-  addBtn.classList.toggle('hidden', isCanvas);
-
-  if (isCanvas) {
-    renderCanvas();
-  }
-}
-
-viewSwitch.addEventListener('click', (e) => {
-  const btn = e.target.closest('.view-btn');
-  if (!btn) return;
-  switchView(btn.dataset.view);
-});
-
-// ==========================================
-// Холст дней рождения, масштаб и связи
-// ==========================================
-function applyCanvasZoom(newZoom) {
-  canvasZoom = Math.min(2, Math.max(0.4, Math.round(newZoom * 100) / 100));
-  canvasBoard.style.transform = `scale(${canvasZoom})`;
-  canvasSizer.style.width = `${BOARD_WIDTH * canvasZoom}px`;
-  canvasSizer.style.height = `${BOARD_HEIGHT * canvasZoom}px`;
-  zoomResetBtn.textContent = `${Math.round(canvasZoom * 100)}%`;
-}
-
-zoomInBtn.addEventListener('click', () => applyCanvasZoom(canvasZoom + 0.15));
-zoomOutBtn.addEventListener('click', () => applyCanvasZoom(canvasZoom - 0.15));
-zoomResetBtn.addEventListener('click', () => applyCanvasZoom(1));
-
-canvasViewport.addEventListener('wheel', (e) => {
-  if (!e.ctrlKey && !e.metaKey) return;
-  e.preventDefault();
-  const delta = e.deltaY < 0 ? 0.1 : -0.1;
-  applyCanvasZoom(canvasZoom + delta);
-}, { passive: false });
-
-function addBirthdayToCanvas(bdayId) {
-  const exists = canvasData.nodes.some((n) => n.bdayId === bdayId);
-  if (exists) return;
-
-  const offset = (canvasData.nodes.length % 6) * 26;
-  const x = Math.round(canvasViewport.scrollLeft / canvasZoom + 40 + offset);
-  const y = Math.round(canvasViewport.scrollTop / canvasZoom + 40 + offset);
-
-  canvasData.nodes.push({ bdayId, x, y });
-  saveCanvasData();
-  renderCanvas();
-}
-
-// Модальное окно выбора ДР для холста
-function openPickerModal() {
-  pickerSearch.value = '';
-  renderPickerList();
-  pickerModal.classList.remove('hidden');
-  pickerSearch.focus();
-}
-
-function closePickerModal() {
-  pickerModal.classList.add('hidden');
-}
-
-function renderPickerList() {
-  const q = pickerSearch.value.trim();
-  const onCanvasIds = new Set(canvasData.nodes.map((n) => n.bdayId));
-
-  const available = items
-    .filter((item) => !onCanvasIds.has(item.id) && matchesSearch(item, q))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-
-  pickerList.innerHTML = '';
-
-  if (available.length === 0) {
-    pickerList.innerHTML = '<div class="picker-empty">Нет доступных дней рождения</div>';
-    return;
-  }
-
-  available.forEach((item) => {
-    const season = getSeasonByMonth(item.month);
-    const dateStr = `${item.day} ${MONTHS_GENITIVE[item.month]}${item.year ? ` ${item.year}` : ''}`;
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `picker-item season-${season.key}`;
-    btn.innerHTML = `
-      <span class="picker-item-name">${escapeHtml(item.name)}</span>
-      <span class="picker-item-date">${dateStr}</span>
-    `;
-
-    btn.addEventListener('click', () => {
-      addBirthdayToCanvas(item.id);
-      closePickerModal();
-    });
-
-    pickerList.appendChild(btn);
-  });
-}
-
-pickBdayBtn.addEventListener('click', openPickerModal);
-pickerCloseBtn.addEventListener('click', closePickerModal);
-pickerBackdrop.addEventListener('click', closePickerModal);
-pickerSearch.addEventListener('input', renderPickerList);
-
-linkModeBtn.addEventListener('click', () => {
-  linkMode = !linkMode;
-  linkSourceId = null;
-  linkModeBtn.classList.toggle('active', linkMode);
-  canvasHint.textContent = linkMode
-    ? 'Нажмите на 1-ю, затем на 2-ю карточку'
-    : 'Перетаскивайте ДР на вкладку «Холст»';
-  renderCanvas();
-});
-
-function toggleEdge(fromId, toId) {
-  const existingIdx = canvasData.edges.findIndex(
-    (e) =>
-      (e.from === fromId && e.to === toId) ||
-      (e.from === toId && e.to === fromId)
-  );
-
-  if (existingIdx !== -1) {
-    canvasData.edges.splice(existingIdx, 1);
-  } else {
-    canvasData.edges.push({
-      id: 'e_' + Date.now().toString(36),
-      from: fromId,
-      to: toId
-    });
-  }
-  saveCanvasData();
-}
-
-function renderEdges() {
-  canvasEdges.innerHTML = '';
-
-  canvasData.edges.forEach((edge) => {
-    const fromEl = canvasNodes.querySelector(`[data-bday-id="${edge.from}"]`);
-    const toEl = canvasNodes.querySelector(`[data-bday-id="${edge.to}"]`);
-    if (!fromEl || !toEl) return;
-
-    const x1 = fromEl.offsetLeft + fromEl.offsetWidth / 2;
-    const y1 = fromEl.offsetTop + fromEl.offsetHeight / 2;
-    const x2 = toEl.offsetLeft + toEl.offsetWidth / 2;
-    const y2 = toEl.offsetTop + toEl.offsetHeight / 2;
-
-    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    line.setAttribute('x1', x1);
-    line.setAttribute('y1', y1);
-    line.setAttribute('x2', x2);
-    line.setAttribute('y2', y2);
-    line.setAttribute('class', 'canvas-edge');
-
-    line.addEventListener('click', () => {
-      canvasData.edges = canvasData.edges.filter((e) => e.id !== edge.id);
-      saveCanvasData();
-      renderEdges();
-    });
-
-    canvasEdges.appendChild(line);
-  });
-}
-
-function renderCanvas() {
-  canvasNodes.innerHTML = '';
-
-  const itemMap = new Map(items.map((i) => [i.id, i]));
-  canvasData.nodes = canvasData.nodes.filter((n) => itemMap.has(n.bdayId));
-
-  canvasData.nodes.forEach((node) => {
-    const item = itemMap.get(node.bdayId);
-    const season = getSeasonByMonth(item.month);
-    const dateStr = `${item.day} ${MONTHS_GENITIVE[item.month]}${item.year ? ` ${item.year}` : ''}`;
-
-    const el = document.createElement('div');
-    el.className = `canvas-node season-${season.key}` + (linkSourceId === node.bdayId ? ' link-selected' : '');
-    el.dataset.bdayId = node.bdayId;
-    el.style.left = `${node.x}px`;
-    el.style.top = `${node.y}px`;
-
-    el.innerHTML = `
-      <div class="node-header">
-        <span class="node-date">${dateStr}</span>
-        <button type="button" class="node-delete" aria-label="Убрать с холста">×</button>
-      </div>
-      <div class="node-body">
-        <div class="node-name">${escapeHtml(item.name)}</div>
-        ${item.note ? `<div class="node-note">${escapeHtml(item.note)}</div>` : ''}
-      </div>
-    `;
-
-    const delBtn = el.querySelector('.node-delete');
-
-    delBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      canvasData.nodes = canvasData.nodes.filter((n) => n.bdayId !== node.bdayId);
-      canvasData.edges = canvasData.edges.filter(
-        (edge) => edge.from !== node.bdayId && edge.to !== node.bdayId
-      );
-      if (linkSourceId === node.bdayId) linkSourceId = null;
-      saveCanvasData();
-      renderCanvas();
-    });
-
-    el.addEventListener('click', () => {
-      if (!linkMode) return;
-
-      if (!linkSourceId) {
-        linkSourceId = node.bdayId;
-        canvasHint.textContent = 'Выберите вторую карточку';
-        renderCanvas();
-      } else if (linkSourceId === node.bdayId) {
-        linkSourceId = null;
-        canvasHint.textContent = 'Нажмите на 1-ю, затем на 2-ю карточку';
-        renderCanvas();
-      } else {
-        toggleEdge(linkSourceId, node.bdayId);
-        linkSourceId = null;
-        canvasHint.textContent = 'Связь обновлена';
-        renderCanvas();
-      }
-    });
-
-    el.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.node-delete') || linkMode) return;
-
-      el.setPointerCapture(e.pointerId);
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const origX = node.x;
-      const origY = node.y;
-
-      const onMove = (ev) => {
-        node.x = Math.max(0, origX + (ev.clientX - startX) / canvasZoom);
-        node.y = Math.max(0, origY + (ev.clientY - startY) / canvasZoom);
-        el.style.left = `${node.x}px`;
-        el.style.top = `${node.y}px`;
-        renderEdges();
-      };
-
-      const onUp = () => {
-        el.removeEventListener('pointermove', onMove);
-        el.removeEventListener('pointerup', onUp);
-        el.removeEventListener('pointercancel', onUp);
-        saveCanvasData();
-      };
-
-      el.addEventListener('pointermove', onMove);
-      el.addEventListener('pointerup', onUp);
-      el.addEventListener('pointercancel', onUp);
-    });
-
-    canvasNodes.appendChild(el);
-  });
-
-  renderEdges();
-}
 
 // Регистрация Service Worker
 if ('serviceWorker' in navigator) {

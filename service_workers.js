@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bdays-cache-v8';
+const CACHE_NAME = 'bdays-cache-v11';
 const ASSETS = [
   './',
   './index.html',
